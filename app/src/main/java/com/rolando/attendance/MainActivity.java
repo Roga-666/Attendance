@@ -139,6 +139,14 @@ public final class MainActivity extends Activity {
         if (prefs.getBoolean("drive_sync", false) && prefs.contains("drive_uri")) syncDrive(false);
     }
 
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (Intent.ACTION_MAIN.equals(intent.getAction()) && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
+            showDefaultMode();
+        }
+    }
+
     private void buildShell() {
         root = new FrameLayout(this);
         root.setBackgroundColor(PAPER);
@@ -159,9 +167,9 @@ public final class MainActivity extends Activity {
         drawer.setPadding(dp(18), dp(24), dp(18), dp(18));
         drawer.setBackgroundColor(NAVY);
         FrameLayout.LayoutParams drawerParams = new FrameLayout.LayoutParams(dp(286), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START);
+        drawer.setTranslationX(-drawerParams.width);
         root.addView(drawer, drawerParams);
         buildDrawer();
-        drawer.post(() -> drawer.setTranslationX(-drawer.getWidth()));
         setContentView(root);
     }
 
@@ -173,7 +181,7 @@ public final class MainActivity extends Activity {
         logo.setPadding(0, 0, 0, 0);
         logo.setBackgroundColor(Color.TRANSPARENT);
         logo.setContentDescription("Open default screen");
-        logo.setOnClickListener(v -> { closeDrawer(); showDefaultMode(); });
+        logo.setOnClickListener(v -> showDefaultMode());
         brand.addView(logo, new LinearLayout.LayoutParams(dp(72), dp(72)));
         LinearLayout brandCopy = new LinearLayout(this);
         brandCopy.setOrientation(LinearLayout.VERTICAL);
@@ -220,7 +228,10 @@ public final class MainActivity extends Activity {
         } catch (IllegalArgumentException ignored) {
             prefs.edit().remove("default_mode").apply();
         }
-        openMode(selected);
+        hideDrawerImmediately();
+        mode = selected;
+        if (selected == Mode.TARDY) activeAttendanceHistoryType = null;
+        showMode(selected);
     }
 
     private void openMode(Mode selected) {
@@ -837,7 +848,7 @@ public final class MainActivity extends Activity {
 
         body.addView(sectionTitle("ABOUT YOUR DATA"));
         body.addView(infoCard("Your database stays private inside the app. Data leaves the device only when you export it or enable a Drive backup file."));
-        body.addView(label("Attendance 1.7.0", 12, MUTED, false), lpMatchWrap(dp(16)));
+        body.addView(label("Attendance 1.7.1", 12, MUTED, false), lpMatchWrap(dp(16)));
     }
 
     private void showAttendanceHistory(String type) {
@@ -1476,6 +1487,14 @@ public final class MainActivity extends Activity {
     private void closeDrawer() {
         drawerOpen = false;
         drawer.animate().translationX(-drawer.getWidth()).setDuration(170).withEndAction(() -> { scrim.setVisibility(View.GONE); content.bringToFront(); scrim.bringToFront(); drawer.bringToFront(); }).start();
+    }
+
+    private void hideDrawerImmediately() {
+        drawerOpen = false;
+        drawer.animate().cancel();
+        int drawerWidth = drawer.getWidth() > 0 ? drawer.getWidth() : dp(286);
+        drawer.setTranslationX(-drawerWidth);
+        scrim.setVisibility(View.GONE);
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
