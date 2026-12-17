@@ -65,6 +65,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline:3px so
 .empty { color:var(--muted); font-size:13px; margin-bottom:18px; }
 .choice { border:1px solid var(--border); color:var(--ink); background:var(--card); }
 .choice.active { border-color:var(--teal); color:#fff; background:var(--teal); }
+.default-mode-list { display:grid; gap:10px; }
 .toggle-card { display:flex; align-items:center; gap:16px; }
 .toggle-copy { flex:1; min-width:0; }
 .toggle-title, .card-title { font-size:16px; font-weight:750; }

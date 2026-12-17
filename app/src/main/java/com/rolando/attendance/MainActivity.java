@@ -71,7 +71,22 @@ public final class MainActivity extends Activity {
     private static final int DRIVE_OPEN = 404;
     private static final int NOTIFICATION_PERMISSION = 405;
 
-    private enum Mode { TARDY, HOURS, LUNCH, SETTINGS }
+    private enum Mode {
+        TARDY("!", "Tardy & Call-Outs"),
+        HOURS("◷", "Hours"),
+        LUNCH("☕", "Lunch"),
+        SETTINGS("⚙", "Settings");
+
+        final String icon;
+        final String label;
+
+        Mode(String icon, String label) {
+            this.icon = icon;
+            this.label = label;
+        }
+
+        boolean isOpeningOption() { return this != SETTINGS; }
+    }
     private enum Filter {
         DAYS_30("Last 30 days"), MONTH("This month"), YEAR("This year"), ALL("All time");
         final String label;
@@ -169,12 +184,12 @@ public final class MainActivity extends Activity {
         brandCopy.addView(tag);
         brand.addView(brandCopy, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         drawer.addView(brand, lpMatchWrap(dp(26)));
-        drawer.addView(navButton("!", "Tardy & Call-Outs", () -> { mode = Mode.TARDY; activeAttendanceHistoryType = null; closeDrawer(); showTardy(); }));
-        drawer.addView(navButton("◷", "Hours", () -> { mode = Mode.HOURS; closeDrawer(); showHours(); }));
-        drawer.addView(navButton("☕", "Lunch", () -> { mode = Mode.LUNCH; closeDrawer(); showLunch(); }));
+        for (Mode candidate : Mode.values()) {
+            if (candidate.isOpeningOption()) drawer.addView(navButton(candidate.icon, candidate.label, () -> openMode(candidate)));
+        }
         Space space = new Space(this);
         drawer.addView(space, new LinearLayout.LayoutParams(1, 0, 1));
-        drawer.addView(navButton("⚙", "Settings", () -> { mode = Mode.SETTINGS; closeDrawer(); showSettings(); }));
+        drawer.addView(navButton(Mode.SETTINGS.icon, Mode.SETTINGS.label, () -> openMode(Mode.SETTINGS)));
     }
 
     private LinearLayout navButton(String iconText, String text, Runnable action) {
@@ -198,12 +213,29 @@ public final class MainActivity extends Activity {
     }
 
     private void showDefaultMode() {
-        if ("HOURS".equals(prefs.getString("default_mode", "TARDY"))) {
-            mode = Mode.HOURS;
-            showHours();
-        } else {
-            mode = Mode.TARDY;
-            showTardy();
+        Mode selected = Mode.TARDY;
+        try {
+            Mode saved = Mode.valueOf(prefs.getString("default_mode", Mode.TARDY.name()));
+            if (saved.isOpeningOption()) selected = saved;
+        } catch (IllegalArgumentException ignored) {
+            prefs.edit().remove("default_mode").apply();
+        }
+        openMode(selected);
+    }
+
+    private void openMode(Mode selected) {
+        mode = selected;
+        if (selected == Mode.TARDY) activeAttendanceHistoryType = null;
+        closeDrawer();
+        showMode(selected);
+    }
+
+    private void showMode(Mode selected) {
+        switch (selected) {
+            case TARDY: showTardy(); break;
+            case HOURS: showHours(); break;
+            case LUNCH: showLunch(); break;
+            case SETTINGS: showSettings(); break;
         }
     }
 
@@ -700,16 +732,17 @@ public final class MainActivity extends Activity {
         body.addView(sectionTitle("DEFAULT OPENING SCREEN"));
         LinearLayout startCard = card();
         startCard.addView(label("Choose where Attendance opens", 16, INK, true), lpMatchWrap(dp(10)));
-        LinearLayout startButtons = horizontal();
-        boolean startsHours = "HOURS".equals(prefs.getString("default_mode", "TARDY"));
-        Button startTardy = choiceButton("Tardy", !startsHours);
-        Button startHours = choiceButton("Hours", startsHours);
-        startTardy.setOnClickListener(v -> { prefs.edit().putString("default_mode", "TARDY").apply(); showSettings(); });
-        startHours.setOnClickListener(v -> { prefs.edit().putString("default_mode", "HOURS").apply(); showSettings(); });
-        startButtons.addView(startTardy, new LinearLayout.LayoutParams(0, dp(48), 1));
-        startButtons.addView(gap(dp(10)));
-        startButtons.addView(startHours, new LinearLayout.LayoutParams(0, dp(48), 1));
-        startCard.addView(startButtons);
+        String selectedOpeningMode = prefs.getString("default_mode", Mode.TARDY.name());
+        int optionIndex = 0;
+        for (Mode candidate : Mode.values()) {
+            if (!candidate.isOpeningOption()) continue;
+            Button option = choiceButton(candidate.label, candidate.name().equals(selectedOpeningMode));
+            option.setOnClickListener(v -> {
+                prefs.edit().putString("default_mode", candidate.name()).apply();
+                showSettings();
+            });
+            startCard.addView(option, lpMatch(dp(48), optionIndex++ == 0 ? 0 : dp(10)));
+        }
         body.addView(startCard, lpMatchWrap(dp(18)));
     }
 
@@ -804,7 +837,7 @@ public final class MainActivity extends Activity {
 
         body.addView(sectionTitle("ABOUT YOUR DATA"));
         body.addView(infoCard("Your database stays private inside the app. Data leaves the device only when you export it or enable a Drive backup file."));
-        body.addView(label("Attendance 1.6.0", 12, MUTED, false), lpMatchWrap(dp(16)));
+        body.addView(label("Attendance 1.7.0", 12, MUTED, false), lpMatchWrap(dp(16)));
     }
 
     private void showAttendanceHistory(String type) {
@@ -1024,10 +1057,7 @@ public final class MainActivity extends Activity {
 
     private void refreshCurrentMode() {
         if (mode == Mode.TARDY && activeAttendanceHistoryType != null) showAttendanceHistory(activeAttendanceHistoryType);
-        else if (mode == Mode.TARDY) showTardy();
-        else if (mode == Mode.HOURS) showHours();
-        else if (mode == Mode.LUNCH) showLunch();
-        else showSettings();
+        else showMode(mode);
     }
 
     private void showAttendanceEditor(AttendanceDb.AttendanceEntry entry) {

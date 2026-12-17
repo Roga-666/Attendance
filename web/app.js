@@ -1,16 +1,21 @@
 "use strict";
 
-const VERSION = "1.6.0-web.1";
+const VERSION = "1.7.0-web.1";
 const STORAGE_KEY = "attendance-web-data-v2";
 const SETTINGS_KEY = "attendance-web-settings-v1";
 const TARDY = "Tardy";
 const CALLED_OUT = "Called out";
+const MODES = [
+  {key:"TARDY", view:"tardy", label:"Tardy & Call-Outs", icon:"!"},
+  {key:"HOURS", view:"hours", label:"Hours", icon:"◷"},
+  {key:"LUNCH", view:"lunch", label:"Lunch", icon:"☕"}
+];
 
 const app = document.querySelector("#app");
 const fileInput = document.querySelector("#import-file");
 let state = loadData();
 let settings = loadSettings();
-let view = settings.defaultMode === "HOURS" ? "hours" : "tardy";
+let view = defaultOpeningView();
 let settingsCategory = "general";
 let notice = "";
 let selectedTardyDate = today();
@@ -37,6 +42,7 @@ function loadSettings() {
 function saveData() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 function saveSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); applyTheme(); }
 function applyTheme() { document.documentElement.classList.toggle("dark", settings.darkMode); }
+function defaultOpeningView() { return (MODES.find(mode=>mode.key===settings.defaultMode)||MODES[0]).view; }
 
 function today() {
   const now = new Date();
@@ -64,11 +70,10 @@ function shell(title, subtitle, body, back=false) {
   </div>`;
 }
 function drawer() {
+  const modeButtons=MODES.map(mode=>`<button class="nav-button" data-view="${mode.view}"><span class="nav-icon">${escapeHtml(mode.icon)}</span>${escapeHtml(mode.label)}</button>`).join("");
   return `<div class="drawer-scrim" data-action="close-menu"></div><aside class="drawer" aria-label="Navigation">
     <button class="brand" data-action="default-view" style="border:0;background:transparent;color:inherit;text-align:left;padding:0"><img src="icons/icon-192.png" alt=""><span><span class="brand-name">Attendance</span><span class="brand-tag">Keep your own record.</span></span></button>
-    <button class="nav-button" data-view="tardy"><span class="nav-icon">!</span>Tardy &amp; Call-Outs</button>
-    <button class="nav-button" data-view="hours"><span class="nav-icon">◷</span>Hours</button>
-    <button class="nav-button" data-view="lunch"><span class="nav-icon">☕</span>Lunch</button>
+    ${modeButtons}
     <span class="nav-spacer"></span>
     <button class="nav-button" data-view="settings"><span class="nav-icon">⚙</span>Settings</button>
   </aside>`;
@@ -212,7 +217,7 @@ function renderHistory() {
 function renderSettings() {
   const tabs=`<div class="setting-tabs"><button class="choice${settingsCategory==="general"?" active":""}" data-settings-tab="general">General</button><button class="choice${settingsCategory==="time"?" active":""}" data-settings-tab="time">Time</button><button class="choice${settingsCategory==="data"?" active":""}" data-settings-tab="data">Data</button></div><div class="spacer-18"></div>`;
   let content;
-  if (settingsCategory==="general") content=`${section("APPEARANCE")}${toggle("Dark mode","Use a dark color scheme throughout the app.","darkMode",settings.darkMode)}<div class="spacer-18"></div>${section("ATTENDANCE BUTTONS")}${attendanceButtonSettings()}<div class="spacer-18"></div>${section("DEFAULT OPENING SCREEN")}<div class="card"><div class="card-title">Choose where Attendance opens</div><div class="spacer-10"></div><div class="button-row"><button class="choice${settings.defaultMode==="TARDY"?" active":""}" data-default="TARDY">Tardy</button><button class="choice${settings.defaultMode==="HOURS"?" active":""}" data-default="HOURS">Hours</button></div></div>`;
+  if (settingsCategory==="general") content=`${section("APPEARANCE")}${toggle("Dark mode","Use a dark color scheme throughout the app.","darkMode",settings.darkMode)}<div class="spacer-18"></div>${section("ATTENDANCE BUTTONS")}${attendanceButtonSettings()}<div class="spacer-18"></div>${section("DEFAULT OPENING SCREEN")}<div class="card"><div class="card-title">Choose where Attendance opens</div><div class="spacer-10"></div><div class="default-mode-list">${MODES.map(mode=>`<button class="choice${settings.defaultMode===mode.key?" active":""}" data-default="${mode.key}">${escapeHtml(mode.label)}</button>`).join("")}</div></div>`;
   else if (settingsCategory==="time") content=`${section("TARDY DETAILS")}${toggle("Track exact late time","Show hours and minutes when marking a tardy.","trackLateMinutes",settings.trackLateMinutes)}<div class="spacer-18"></div>${section("HOURS FORMAT")}${toggle("Use decimal hours","On: decimal form (8.5). Off: 12/24-hour clock form (8:30).","decimalHours",settings.decimalHours)}<div class="spacer-18"></div>${section("PAY PERIODS")}${payPeriodCard()}`;
   else content=`${section("BACKUP & TRANSFER")}<div class="card"><div class="card-title">Move all data between devices</div><div class="card-detail">Export one backup file containing tardies, call-outs, hours, and deletions. Android and web use the same backup format, and importing merges the newest records.</div><div class="spacer-10"></div><div class="button-row"><button class="outline" data-action="export-data">Export data</button><button class="outline" data-action="import-data">Import data</button></div></div><div class="spacer-18"></div>${section("ABOUT YOUR DATA")}${info("Your records stay private in this browser. Data leaves the device only when you export a backup or print a report.")}<div class="version">Attendance ${VERSION}</div>`;
   app.innerHTML=shell("Settings","Personalize Attendance and protect your records.",`${notice?info(notice):""}${tabs}${content}`); notice="";
@@ -236,7 +241,7 @@ function bindCommon() {
   document.querySelector('[data-action="menu"]')?.addEventListener("click",openDrawer);
   document.querySelector('[data-action="back"]')?.addEventListener("click",()=>{view="tardy";render();});
   document.querySelector('[data-action="close-menu"]')?.addEventListener("click",closeDrawer);
-  document.querySelector('[data-action="default-view"]')?.addEventListener("click",()=>{view=settings.defaultMode==="HOURS"?"hours":"tardy";render();});
+  document.querySelector('[data-action="default-view"]')?.addEventListener("click",()=>{view=defaultOpeningView();render();});
   document.querySelectorAll("[data-view]").forEach(el=>el.addEventListener("click",()=>{view=el.dataset.view;render();}));
   bindDates(); bindFilters(); bindActions();
 }

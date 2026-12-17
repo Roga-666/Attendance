@@ -18,11 +18,11 @@ The repository also contains a separate mobile-first web edition under [`web/`](
 - Dedicated Tardy and Call-Out history tabs opened from the summary counters
 - Explicit Edit and Delete controls for correcting tardies and call-outs
 - Native **PDF export and Android share sheet** for the active mode and filter
-- Light and dark themes plus a choice of default opening mode
+- Light and dark themes plus a default opening mode generated from every available main screen
 - Full JSON backup/import for moving records between devices
 - Optional Google Drive sync with visible create-file, link-file, sync, and disconnect controls
 - Edge swipe or menu button to open the left-side navigation
-- App-logo shortcut to the selected default screen and consistent circular navigation icons
+- Larger launcher artwork, an app-logo shortcut to the selected default screen, and consistent circular navigation icons
 - Private SQLite storage with no ads, analytics, or direct internet permission
 
 ## Web edition and self-hosting
